@@ -273,7 +273,10 @@ function buildSD(){
 (function(){
 'use strict';
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-const T=(s,x,y,anchor,size,fill,weight,halo)=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor||'middle'}" font-size="${size||12}"${weight?' font-weight="700"':''} fill="${fill}"${halo?` stroke="${halo}" stroke-width="3.5" paint-order="stroke"`:''}>${esc(s)}</text>`;
+let LRM='';
+const NA=S=>!!(S&&S.lang&&S.lang!=='ar');
+const sm=(S,t)=>NA(S)&&t.length>24?t.slice(0,23)+'…':t;
+const T=(s,x,y,anchor,size,fill,weight,halo)=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor||'middle'}" font-size="${size||12}"${weight?' font-weight="700"':''} fill="${fill}"${halo?` stroke="${halo}" stroke-width="3.5" paint-order="stroke"`:''}>${LRM}${esc(s)}${LRM}</text>`;
 const order=S=>{const o=S.nodes.map((n,i)=>i);o.sort((a,b)=>S.nodes[a].g-S.nodes[b].g||S.nodes[a].label.localeCompare(S.nodes[b].label,'ar'));return o};
 const degrees=S=>{const d=new Array(S.nodes.length).fill(0);S.edges.forEach(e=>{d[e.a]++;d[e.b]++});return d};
 const open=(w,h)=>`<svg viewBox="0 0 ${w} ${h}" direction="rtl" style="width:100%;height:auto;display:block" role="img">`;
@@ -315,16 +318,16 @@ function radial(S,C){
  arcInfo.forEach(([st,sp],g)=>{
    const mid=(st+sp/2)*Math.PI/180;
    const lx=cx+(R+62)*Math.cos(mid),ly=cy+(R+62)*Math.sin(mid);
-   s+=T(S.groups[g].name+' · '+cnt[g]+' مادة',lx,ly,'middle',13,S.groups[g].color,true,C.halo);
+   s+=T(S.groups[g].name+' · '+L(S).art(cnt[g]),lx,ly,'middle',13,S.groups[g].color,true,C.halo);
  });
  // side panel
  const px=980;let py=120;
  s+=`<rect x="${px-16}" y="${py-30}" width="236" height="${120+S.groups.length*0+Object.keys(S.kinds).length*26}" rx="12" fill="none" stroke="${C.line}"/>`;
- s+=T('الدليل',px+204,py,'end',14,C.ink,true,null);py+=30;
+ s+=T(L(S).legend,px+204,py,'end',14,C.ink,true,null);py+=30;
  Object.keys(S.kinds).forEach(k=>{
    const n=S.edges.filter(e=>e.k===k).length;if(!n)return;
    s+=`<line x1="${px+204}" y1="${py-4}" x2="${px+168}" y2="${py-4}" stroke="${S.kinds[k].c}" stroke-width="4"/>`;
-   s+=T(S.kinds[k].n,px+158,py,'start',12,C.ink,false,null);
+   s+=T(sm(S,S.kinds[k].n),px+158,py,'start',NA(S)?10.5:12,C.ink,false,null);
    s+=T(String(n),px+4,py,'end',12,C.ink2,false,null);py+=26;
  });
  return s+'</svg>';
@@ -367,16 +370,16 @@ function matrix(S,C){
  });
  // side panel
  const px=x0+msize+150;let py=y0+10;
- s+=T('أنواع العلاقات',px,py,'start',14,C.ink,true,null);py+=30;
+ s+=T(L(S).types,px,py,'start',14,C.ink,true,null);py+=30;
  Object.keys(S.kinds).forEach(k=>{
    const nn=S.edges.filter(e=>e.k===k).length;if(!nn)return;
    s+=`<rect x="${px+156}" y="${py-10}" width="14" height="14" rx="3" fill="${S.kinds[k].c}"/>`;
-   s+=T(S.kinds[k].n,px+148,py+2,'start',12,C.ink,false,null);
+   s+=T(sm(S,S.kinds[k].n),px+148,py+2,'start',NA(S)?10.5:12,C.ink,false,null);
    s+=T(String(nn),px,py+2,'end',12,C.ink2,false,null);py+=24;
  });
- py+=16;s+=T('أكثر المواد تشابكًا',px,py,'start',14,C.ink,true,null);py+=26;
+ py+=16;s+=T(L(S).most,px,py,'start',14,C.ink,true,null);py+=26;
  o.slice().sort((a,b)=>deg[b]-deg[a]).slice(0,6).forEach(ix=>{
-   s+=T(S.nodes[ix].label,px+148,py,'start',12,C.ink,false,null);
+   s+=T(sm(S,S.nodes[ix].label),px+148,py,'start',NA(S)?10.5:12,C.ink,false,null);
    s+=T(String(deg[ix]),px,py,'end',12,S.groups[S.nodes[ix].g].color,true,null);py+=22;
  });
  return s+'</svg>';
@@ -472,11 +475,11 @@ function lens(S,C){
  // ego
  s+=`<circle cx="${cx}" cy="${cy}" r="30" fill="${S.groups[S.nodes[ego].g].color}"/>`;
  s+=T(S.nodes[ego].label,cx,cy+4,'middle',11.5,'#fff',true,null);
- s+=T(n1.length+' علاقة مباشرة',cx,cy+52,'middle',12,C.ink2,false,null);
+ s+=T(L(S).direct(n1.length),cx,cy+52,'middle',12,C.ink2,false,null);
  // side panel: relation cards
  const px=952,pw=232;
  let py=64;
- s+=T('علاقات '+S.nodes[ego].label,px+pw,py,'start',14,C.ink,true,null);py+=16;
+ s+=T(L(S).relsOf(S.nodes[ego].label),px+pw,py,'start',14,C.ink,true,null);py+=16;
  rels.slice(0,9).forEach(r=>{
    const k=S.kinds[r.e.k]||{n:r.e.k,c:'#94a3b8'};
    const hh=58;
@@ -486,7 +489,7 @@ function lens(S,C){
    s+=T(k.n+' · '+r.e.issue,px+pw-16,py+38,'start',10.5,k.c,true,null);
    py+=hh+8;
  });
- if(rels.length>9){s+=T('+'+(rels.length-9)+' علاقات أخرى',px+pw,py+12,'start',11.5,C.ink2,false,null)}
+ if(rels.length>9){s+=T(L(S).more(rels.length-9),px+pw,py+12,'start',11.5,C.ink2,false,null)}
  return s+'</svg>';
 }
 
@@ -546,21 +549,46 @@ function chords(S,C){
    const laf=sp>180?1:0;
    s+=`<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} A${R} ${R} 0 ${laf} 0 ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${S.groups[gi].color}" stroke-width="16"/>`;
    const am=st+sp/2;const[lx,ly]=P(am,R+34);
-   s+=T(S.groups[gi].name+' · '+TOT[gi]+' طرف',lx,ly,'middle',13,S.groups[gi].color,true,C.halo);
+   s+=T(S.groups[gi].name+' · '+L(S).ends(TOT[gi]),lx,ly,'middle',13,S.groups[gi].color,true,C.halo);
  });
- s+=T('حركة العلاقات',cx,cy+30,'middle',13,C.ink2,false,null);
+ s+=T(L(S).flow,cx,cy+30,'middle',13,C.ink2,false,null);
  s+=T(String(S.edges.length),cx,cy+56,'middle',23,C.ink,true,null);
- s+=T('بين '+S.groups.map(g=>g.name).join(' و'),cx,cy+78,'middle',11.5,C.ink2,false,null);
+ s+=T(L(S).between(S.groups.map(g=>g.name)),cx,cy+78,'middle',11.5,C.ink2,false,null);
  // side panel
  const px=986,pw=214;let py=150;
  s+=`<rect x="${px-14}" y="${py-34}" width="${pw+14}" height="230" rx="12" fill="none" stroke="${C.line}"/>`;
- s+=T('كيف تقرأ الحبال',px+pw-10,py,'start',13.5,C.ink,true,null);py+=28;
- ['كل قوس: مجموعة مواد، وسماكته','بعدد العلاقات التي تطرف فيها.','كل حبل بين قوسين: عدد العلاقات','بينهما، والرقم عليه هو العدد.','الحلقة الداخلية من نفس اللون:','علاقات داخل المجموعة الواحدة.'].forEach(t=>{s+=T(t,px+pw-10,py,'start',11.5,C.ink2,false,null);py+=22});
+ s+=T(L(S).howto,px+pw-10,py,'start',13.5,C.ink,true,null);py+=28; L(S).how.forEach(t=>{s+=T(t,px+pw-10,py,'start',L(S).hs,C.ink2,false,null);py+=22});
  return s+'</svg>';
 }
 
-const NAMES={radial:'دائرية',matrix:'مصفوفة',columns:'أعمدة',lens:'عدسة',chords:'حبال'};
+
+const I18={
+ar:{art:n=>n+' مادة',legend:'الدليل',types:'أنواع العلاقات',most:'أكثر المواد تشابكًا',direct:n=>n+' علاقة مباشرة',relsOf:l=>'علاقات '+l,more:n=>'+'+n+' علاقات أخرى',ends:n=>n+' طرف',flow:'حركة العلاقات',between:a=>'بين '+a.join(' و'),howto:'كيف تقرأ الحبال',
+ how:['كل قوس: مجموعة مواد، وسماكته','بعدد العلاقات التي تطرف فيها.','كل حبل بين قوسين: عدد العلاقات','بينهما، والرقم عليه هو العدد.','الحلقة الداخلية من نفس اللون:','علاقات داخل المجموعة الواحدة.'],hs:11.5},
+en:{art:n=>n+' articles',legend:'Legend',types:'Relationship types',most:'Most connected articles',direct:n=>n+' direct relationships',relsOf:l=>'Relationships of '+l,more:n=>'+'+n+' more relationships',ends:n=>n+' ends',flow:'Relationship flow',between:a=>'Between '+a.join(' and '),howto:'How to read the chords',
+ how:['Each arc: a group of articles,','its thickness = number of links.','Each chord between two arcs:','link count, shown on it.','Inner ring, same colour:','links within the same group.'],hs:10.5},
+fr:{art:n=>n+' articles',legend:'Légende',types:'Types de relations',most:'Articles les plus liés',direct:n=>n+' relations directes',relsOf:l=>'Relations de '+l,more:n=>'+'+n+' autres relations',ends:n=>n+' extrémités',flow:'Flux des relations',between:a=>'Entre '+a.join(' et '),howto:'Lire les cordes',
+ how:["Chaque arc : un groupe d'articles,",'épaisseur = nombre de liens.','Chaque corde entre deux arcs :','nombre de liens, indiqué dessus.','Anneau intérieur, même couleur :','liens au sein du même groupe.'],hs:10.5}
+};
+const L=S=>I18[S&&S.lang]||I18.ar;
+const NAMES={ar:{radial:'دائرية',matrix:'مصفوفة',columns:'أعمدة',lens:'عدسة',chords:'حبال',shape:'شكل الخريطة'},
+en:{radial:'Radial',matrix:'Matrix',columns:'Columns',lens:'Lens',chords:'Chords',shape:'Map shape'},
+fr:{radial:'Radiale',matrix:'Matrice',columns:'Colonnes',lens:'Loupe',chords:'Cordes',shape:'Forme de la carte'}};
+const LBL={en:[[/قواعد القيد — /g,'Listing Rules — '],[/^القانون م /,'Law art. '],[/^اللائحة م /,'Reg. art. '],[/^قواعد /,'Rules '],[/^إجراءات /,'Proc. '],[/مادة/g,'Art.'],[/مكرراً|مكرر/g,'bis'],[/إصدار-/,'issue-']],
+fr:[[/قواعد القيد — /g,'Règles de cotation — '],[/^القانون م /,'Loi art. '],[/^اللائحة م /,'Règl. art. '],[/^قواعد /,'Règles '],[/^إجراءات /,'Proc. '],[/مادة/g,'Art.'],[/مكرراً|مكرر/g,'bis'],[/إصدار-/,'émission-']]};
+const GN={'القانون':['Law','Loi'],'الباب الأول':['Chapter 1','Chapitre 1'],'الباب الثانى':['Chapter 2','Chapitre 2'],'الباب الثاني':['Chapter 2','Chapitre 2'],'الباب الثالث':['Chapter 3','Chapitre 3'],'اللائحة التنفيذية':['Executive Regulation',"Règlement d'exécution"],'قواعد القيد':['Listing Rules','Règles de cotation'],'إجراءات القيد':['Listing Procedures','Procédures de cotation'],'مراجع خارجية':['External references','Références externes']};
+const KN={'عدم اتساق صريح':['Explicit inconsistency','Incohérence explicite'],'تكرار وتداخل':['Duplication and overlap','Doublon et chevauchement'],'إحالة تحتاج ضبط':['Reference needs fixing','Renvoi à corriger'],'غموض أو مواءمة':['Ambiguity or alignment','Ambiguïté ou alignement'],'تكامل مشروع':['Legitimate complement','Complément légitime'],'فجوة':['Gap','Lacune'],'نص ساقط أو مبتور':['Missing or truncated text','Texte manquant ou tronqué']};
+const localize=(S,lang)=>{
+ if(lang!=='en'&&lang!=='fr')return Object.assign({},S,{lang:'ar'});
+ const k=lang==='en'?0:1,rules=LBL[lang];
+ const tl=x=>rules.reduce((a,[re,to])=>a.replace(re,to),x);
+ const kinds={};Object.keys(S.kinds).forEach(id=>{const o=S.kinds[id];kinds[id]={n:(KN[o.n]||[])[k]||o.n,c:o.c}});
+ return Object.assign({},S,{lang,
+  groups:S.groups.map(g=>Object.assign({},g,{name:(GN[g.name]||[])[k]||g.name})),
+  nodes:S.nodes.map(n=>Object.assign({},n,{label:tl(n.label)})),kinds});
+};
 const render=(view,S,C)=>{
+ LRM=(S&&S.lang&&S.lang!=='ar')?'\u200E':'';
  if(view==='radial')return radial(S,C);
  if(view==='matrix')return matrix(S,C);
  if(view==='columns')return columns(S,C);
@@ -568,7 +596,7 @@ const render=(view,S,C)=>{
  if(view==='chords')return chords(S,C);
  return '';
 };
-window.SHAPES={render,NAMES};
+window.SHAPES={render,NAMES,localize};
 })();
 
 
@@ -595,15 +623,15 @@ function render(){
  const cnt={};EDGES.forEach(e=>cnt[e[2]]=(cnt[e[2]]||0)+1);
  h+='<div class="flt" role="group" aria-label="'+t.types+'">'+Object.keys(TY).map(k=>{const c=ISS.filter(i=>i.t===k).length+(TY[k].k==='p'?(cnt[k]||0):0);return'<button type="button" class="chip '+TY[k].k+'" data-mt="'+k+'" aria-pressed="'+S.types.has(k)+'">'+k+' '+TY[k].n[lang()]+'<small>'+c+'</small></button>'}).join('')+'</div></div>';
  }
- if(S.view!=='radial')h+='<div class="card"><div class="svgbox">'+SHAPES.render(S.view,buildSD(),themeC())+'</div></div>';
- if(S.view==='radial')h+='<div class="mgrid"><div class="svgbox"><svg id="msvg" viewBox="0 0 1000 1000" role="img" aria-label="'+t.h+'">';
+ if(S.view!=='radial')h+='<div class="card"><div class="svgbox">'+SHAPES.render(S.view,SHAPES.localize(buildSD(),lang()),themeC())+'</div></div>';
+ if(S.view==='radial'){h+='<div class="mgrid"><div class="svgbox"><svg id="msvg" viewBox="0 0 1000 1000" role="img" aria-label="'+t.h+'">';
  h+='<g>'+vE.map(([e,i])=>'<path class="ed '+TY[e[2]].k+'" data-e="'+i+'" d="'+edgePath(e[0],e[1])+'" stroke-width="'+(TY[e[2]].k==='n'?2.8:1.8)+'" opacity=".72"><title>'+TY[e[2]].n[lang()]+': '+nm(e[0])+' ← → '+nm(e[1])+'</title></path>').join('')+'</g>';
  h+=NODES.map((x,i)=>{const [px,py,a]=POS[i];const cl=x[2]>=0?PAL[x[2]%PAL.length]:'#999';
   if(i<N){const r=6+Math.min(8,Math.sqrt(DEG[i])*2);const lx=500+(330+r+13)*Math.cos(a),ly=500+(330+r+13)*Math.sin(a)+4;
    return'<g class="nd'+(BAD.has(i)?' bad':'')+'" data-n="'+i+'" tabindex="0" role="button" aria-label="'+x[0]+' '+x[1]+'"><circle cx="'+px.toFixed(1)+'" cy="'+py.toFixed(1)+'" r="'+r.toFixed(1)+'" fill="'+cl+'"/><text x="'+lx.toFixed(1)+'" y="'+ly.toFixed(1)+'">'+short(i)+'</text><title>'+x[0]+' — '+x[1]+'</title></g>'}
   const lab=x[0].length>26?x[0].slice(0,25)+'…':x[0];const w=Math.max(70,lab.length*6.4);
   return'<g class="nd '+(x[2]===-1?'ext':'ghost')+'" data-n="'+i+'" tabindex="0" role="button"><rect x="'+(px-w/2).toFixed(1)+'" y="'+(py-11).toFixed(1)+'" width="'+w.toFixed(1)+'" height="22" rx="6"/><text x="'+px.toFixed(1)+'" y="'+(py+4).toFixed(1)+'">'+lab+'</text><title>'+x[0]+'</title></g>'}).join('');
- h+='<text x="500" y="490" style="fill:var(--ink2);font-size:15px;text-anchor:middle">'+vE.length+' '+t.edges+'</text><text x="500" y="514" style="fill:var(--ink2);font-size:12px;text-anchor:middle">'+t.ofW+'</text></svg></div><aside class="panel" id="mpanel" aria-live="polite"></aside></div>';
+ h+='<text x="500" y="490" style="fill:var(--ink2);font-size:15px;text-anchor:middle">'+vE.length+' '+t.edges+'</text><text x="500" y="514" style="fill:var(--ink2);font-size:12px;text-anchor:middle">'+t.ofW+'</text></svg></div><aside class="panel" id="mpanel" aria-live="polite"></aside></div>';}
  const vi=ISS.filter(i=>S.types.has(i.t)&&(S.kind==='all'||S.kind==='n'));
  h+='<div class="card" id="missues"><h3>'+t.issues+' ('+vi.length+')</h3>'+(vi.length?vi.map(i=>'<div class="iss"><span class="bd">'+i.t+'</span><b>'+TY[i.t].n[lang()]+'</b><span class="cert '+i.c+'">'+CT[i.c][lang()]+'</span><div>'+i.m+'</div>'+(i.ev||[]).map(x=>'<q>'+esc(Array.isArray(x)?x.join('  ⟷  '):x)+'</q>').join('')+'<div>'+[i.a,i.b].filter(v=>v!=null&&v<N).map(v=>'<button type="button" class="lk" data-sel="'+v+'">'+NODES[v][0]+'</button><button type="button" class="lk" data-open="'+v+'">'+t.open+'</button>').join('')+'</div></div>').join(''):'<p class="sub">'+t.noiss+'</p>')+'<p class="sub"><b>'+t.notAuto+':</b> '+['N4','N6'].map(k=>k+' '+TY[k].n[lang()]).join(' · ')+'</p></div>';
  const nc=REL.ch.length,mx=Array.from({length:nc},()=>Array.from({length:nc},()=>[0,0]));
